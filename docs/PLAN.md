@@ -4,8 +4,10 @@ Bring Entire (trails, findings, approvals, checkpoints) into Orca's UI as an Orc
 Orca already surfaces GitHub pull requests and checks.
 
 Status: phases 0 and 0.5 done. 0.1.0 is listed in Orca's community catalog (2026-11-14), as
-`petercr.entire`. Next: screenshots of the real panel for 0.1.1, then phase 1's spikes and phase 2's
-commands.
+`petercr.entire`. 0.2.0 (2026-12-09) adds Approve and Merge, the repository's other open changes, and
+finds a paired server's workspace by Orca's workspace id: 0.1.0 matched it by name and branch, so a
+VPS workspace named `main` on `main` collided with the local ones. Next: screenshots of the real
+panel, then phase 1's spikes and phase 2's commands.
 
 ## Environment
 

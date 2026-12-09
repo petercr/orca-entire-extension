@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "entire",
   "name": "Entire",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Entire trails, findings and checkpoints for your Orca workspaces.",
   "license": "MIT",
   "repository": "https://github.com/petercr/orca-entire-extension",
