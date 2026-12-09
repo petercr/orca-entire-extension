@@ -1,0 +1,3 @@
+when running the published plugin on my vps, i'm getting this error. lets look into and fix
+
+[Attached image "Orca_Bm4fafEurN.png" is saved at: C:\Users\pcruc\.t3\userdata\attachments\52655f5c-c3b1-4261-b660-08f1967a600f-70fc978d-3d07-4d51-bdeb-b39627d8b3a6.png]
