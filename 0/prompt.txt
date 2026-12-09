@@ -1,0 +1,25 @@
+ok ocra just updated and now our plugin says crashed while starting and won't restart
+
+---
+
+ok will this plugin work when other people install it thru orca's plugin registry
+
+---
+
+ok it is working locally again. clean up old files
+
+---
+
+in which folder
+
+---
+
+do i have to run it on both? or just windows? if so do i also have to run it on my vps
+
+---
+
+ok how do i turn off the local plugin and install the published one so i can test out the real version for bugs
+
+---
+
+i can't find the plugin on the orca plugin catalog find out why

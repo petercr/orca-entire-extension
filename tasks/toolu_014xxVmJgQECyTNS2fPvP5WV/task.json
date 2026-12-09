@@ -1,0 +1,20 @@
+{
+  "tool_use_id": "toolu_014xxVmJgQECyTNS2fPvP5WV",
+  "agent_id": "a152c0e639bcc92cd",
+  "subagent_type": "web-fetch",
+  "task_description": "Check plugin on orca.dev site",
+  "files": [
+    "CLAUDE.md",
+    "README.md",
+    "package.json"
+  ],
+  "token_usage": {
+    "input_tokens": 6,
+    "cache_creation_tokens": 36640,
+    "cache_read_tokens": 38907,
+    "output_tokens": 4310,
+    "api_call_count": 3
+  },
+  "started_at": "2026-12-08T23:29:33.7843141-05:00",
+  "completed_at": "2026-12-08T23:29:33.785315-05:00"
+}
