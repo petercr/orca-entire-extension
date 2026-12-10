@@ -8,7 +8,7 @@
 // Usage: node scripts/dev-mirror.mjs [--watch] [--to <folder>]
 // The default folder is %LOCALAPPDATA%\orca-entire-dev (~/.cache/orca-entire-dev elsewhere).
 import { watch } from 'node:fs'
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,26 +29,43 @@ const target = resolve(toIndex >= 0 && args[toIndex + 1] ? args[toIndex + 1] : d
 
 const inside = (child, parent) => child === parent || child.startsWith(parent.endsWith(sep) ? parent : parent + sep)
 
-async function listFiles (root, path) {
+// The mirror marks itself as ours with this file, and sync deletes only in a folder that has it. It
+// lives in .orca/, which Orca leaves out of a development folder's hash and which sync never touches.
+const MARKER_DIR = '.orca'
+const MARKER = join(MARKER_DIR, 'entire-dev-mirror.json')
+
+// Regular files only: never follow a symbolic link, so neither copying nor cleanup can reach outside
+// the folder it walks (Orca refuses links in plugin content anyway).
+async function listFiles (root, path, skip = new Set()) {
+  if (skip.has(normalize(path))) return []
   const full = join(root, path)
-  const info = await stat(full).catch(() => null)
+  const info = await lstat(full).catch(() => null)
   if (!info) return []
   if (info.isFile()) return [normalize(path)]
   if (!info.isDirectory()) return []
   const entries = await readdir(full, { withFileTypes: true })
-  const nested = await Promise.all(entries.map((entry) => listFiles(root, join(path, entry.name))))
+  const nested = await Promise.all(entries.map((entry) => listFiles(root, join(path, entry.name), skip)))
   return nested.flat()
 }
 
-// Refuse a folder that holds something other than an earlier mirror: sync deletes what the repo lacks.
-async function checkTarget () {
+// Sync deletes whatever the repo lacks, so it works only in an empty folder or one it marked itself.
+// A plugin manifest is no proof: another checkout of this plugin has one too, with its .git beside it.
+async function claimTarget () {
   if (inside(target, resolve(repoRoot)) || inside(resolve(repoRoot), target)) {
     throw new Error(`${target} overlaps the repository; pick a folder outside it`)
   }
-  const entries = await readdir(target).catch(() => null)
-  if (!entries || entries.length === 0) return
-  const manifest = await readFile(join(target, 'orca-plugin.json'), 'utf8').then(JSON.parse).catch(() => null)
-  if (manifest?.id !== 'entire') throw new Error(`${target} is not empty and is not a mirror of this plugin`)
+  const info = await lstat(target).catch(() => null)
+  if (info && !info.isDirectory()) throw new Error(`${target} is not a folder`)
+  const entries = info ? await readdir(target) : []
+  if (entries.length > 0) {
+    const marker = await readFile(join(target, MARKER), 'utf8').then(JSON.parse).catch(() => null)
+    if (marker?.mirrorOf !== 'entire') {
+      throw new Error(`${target} is not empty and was not made by this script; empty it, or pick another folder with --to`)
+    }
+    return
+  }
+  await mkdir(join(target, MARKER_DIR), { recursive: true })
+  await writeFile(join(target, MARKER), JSON.stringify({ mirrorOf: 'entire', source: resolve(repoRoot) }, null, 2) + '\n')
 }
 
 async function sync () {
@@ -65,7 +82,7 @@ async function sync () {
     await writeFile(destination, source)
     copied++
   }
-  for (const path of await listFiles(target, '.')) {
+  for (const path of await listFiles(target, '.', new Set([MARKER_DIR]))) {
     if (wanted.has(path)) continue
     await rm(join(target, path))
     removed++
@@ -74,8 +91,7 @@ async function sync () {
 }
 
 async function main () {
-  await checkTarget()
-  await mkdir(target, { recursive: true })
+  await claimTarget()
   const first = await sync()
   console.log(`Mirrored ${first.files} files to ${target} (${first.copied} copied, ${first.removed} removed).`)
   if (!watching) {
@@ -83,14 +99,33 @@ async function main () {
     return
   }
   console.log('Watching for edits; Ctrl-C stops.')
+  // One sync at a time: an edit during a run queues one more run once it ends, so an older run's
+  // cleanup, working from its older list of files, can't delete what a newer one copied.
   let timer = null
+  let running = false
+  let again = false
+  const run = async () => {
+    if (running) {
+      again = true
+      return
+    }
+    running = true
+    try {
+      do {
+        again = false
+        const { copied, removed } = await sync().catch((error) => {
+          console.error(`sync failed: ${error.message}`)
+          return {}
+        })
+        if (copied || removed) console.log(`${new Date().toLocaleTimeString()} synced: ${copied} copied, ${removed} removed`)
+      } while (again)
+    } finally {
+      running = false
+    }
+  }
   const schedule = () => {
     clearTimeout(timer)
-    timer = setTimeout(() => {
-      sync().then(({ copied, removed }) => {
-        if (copied || removed) console.log(`${new Date().toLocaleTimeString()} synced: ${copied} copied, ${removed} removed`)
-      }, (error) => console.error(`sync failed: ${error.message}`))
-    }, 150)
+    timer = setTimeout(run, 150)
   }
   // Folders recursively; a single file through its parent folder, without recursion, so the repo
   // root's watch doesn't follow .entire/.
