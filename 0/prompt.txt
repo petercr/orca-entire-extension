@@ -1,0 +1,21 @@
+when running the published plugin on my vps, i'm getting this error. lets look into and fix
+
+[Attached image "Orca_Bm4fafEurN.png" is saved at: C:\Users\pcruc\.t3\userdata\attachments\52655f5c-c3b1-4261-b660-08f1967a600f-70fc978d-3d07-4d51-bdeb-b39627d8b3a6.png]
+
+---
+
+ok check now
+
+---
+
+<task-notification>
+<task-id>bqefljngc</task-id>
+<tool-use-id>toolu_01FLfwDfM7jtmAeNeaM12qcm</tool-use-id>
+<output-file>C:\Users\pcruc\AppData\Local\Temp\claude\7fb88310f07ab38d\1ffe4d5f-a1a7-4eb6-b4c1-a95a108733bc\tasks\bqefljngc.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for the plugin to log its next read" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+i just hooked up leadgen to entire right now
