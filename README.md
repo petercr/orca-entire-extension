@@ -131,10 +131,21 @@ No build step: the worker is plain ES modules under `src/worker`, and the panel 
 node --test
 ```
 
-To run a working copy in Orca, open **Settings → Plugins**, choose **Development folders…** from the
-**⋯** menu, add this folder, then review and enable **Entire**. Orca runs the folder in place and
+To run a working copy in Orca, mirror the plugin's files to a folder outside the repo and keep them in
+sync:
+
+```sh
+node scripts/dev-mirror.mjs --watch
+```
+
+Then open **Settings → Plugins**, choose **Development folders…** from the **⋯** menu, add the folder
+it prints (`%LOCALAPPDATA%\orca-entire-dev` on Windows), and review and enable **Entire**. Orca
 reloads it when its files change. After editing the worker, turn the plugin off and on so the panel's
 next request starts a fresh worker.
+
+Don't add the repo folder itself. Orca (1.4.293 and later) won't start a development folder's worker
+if any file in the folder changes while it starts, and Entire's `.entire/` folder in this repo
+changes every time `entire` runs.
 
 To run the worker inside Orca's own runtime without the GUI (Windows, Orca installed):
 
