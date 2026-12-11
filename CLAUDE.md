@@ -22,6 +22,8 @@ results, the architecture, the phases and what we have asked the Orca team for.
   field by its id, so keep that id when you edit the form.
 - `test/`: unit tests.
 - `scripts/orca-harness/`: runs the worker inside `Orca.exe` the way Orca does, with a fake host API.
+- `scripts/dev-mirror.mjs`: copies the plugin's files to a folder outside the repo for Orca's
+  Development folders, and with `--watch` keeps it in sync.
 
 ## Commands
 
@@ -35,21 +37,30 @@ Run these with Windows Node from the repo root:
 
 From a WSL terminal, `cd "/mnt/c/Users/pcruc/Web Projects/orca-entire-extension"` and call Windows Node
 by path, `"/mnt/c/Program Files/nodejs/node.exe"`: WSL has `appendWindowsPath=false`, so `node.exe` is
-not on its PATH. `~/orca-entire-extension` is the old WSL copy and has no harness.
+not on its PATH.
 
 - `orca plugin validate .` checks the manifest the way Orca loads it, and `orca plugin dev request .
   entire.read --data '{"maxAgeMs":0}'` calls the worker's handler as the panel does.
 
-To try the plugin in Orca, add this folder under Settings → Plugins → ⋯ → Development folders. Orca
-then runs it in place, as `local.entire` (the manifest has no `publisher`; a catalog install is
-`petercr.entire`). Installing it from the folder any other way copies it into
+To try the plugin in Orca, run `node scripts/dev-mirror.mjs --watch` (`npm run dev`) and add the folder
+it prints, `%LOCALAPPDATA%\orca-entire-dev`, under Settings → Plugins → ⋯ → Development folders (or
+`orca plugin dev load <folder>`). Don't add the repo itself: see the first item under Things that bite.
+Orca runs the mirror as `local.entire` (the manifest has no `publisher`; a catalog install is
+`petercr.entire`). Installing it from a folder any other way copies it into
 `%APPDATA%\orca\plugins` (a `local-path` entry in `plugins.lock.json`), and that copy ignores later
 edits. There is no Restart button: after editing the worker, turn the plugin off and on so the next
 request starts a fresh worker. Orca reloads a development folder's manifest by itself, and asks for
-approval again when the manifest asks for more.
+approval again when the manifest asks for more. The mirror copies only the paths in its
+`PLUGIN_PATHS`; add one there when the manifest starts using a new file or folder.
 
 ## Things that bite
 
+- Since Orca 1.4.293 a development folder's worker starts only if the folder's content hash doesn't
+  change while it activates, and that hash covers everything but `.git`, `.orca` and `node_modules`.
+  This repo's `.entire/` (logs and session metadata, tens of MB) changes whenever `entire` runs here,
+  the worker's own reads included, so loading the repo itself fails with "changed or was disabled
+  during activation". Hence the mirror. The manifest has to stay at the repo root: the community
+  catalog lists only repos with `orca-plugin.json` there. Catalog installs hash only committed files.
 - The worker's env is an allowlist built from Orca's own process: there is no APPDATA (`desktopEnv`
   derives it for `orca.exe`), and Orca needs a restart to see PATH changes.
 - `workspace.readContext` has no path. Since Orca 1.4.265 it gives workers a `workspaceId` (the
