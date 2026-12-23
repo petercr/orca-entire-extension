@@ -90,17 +90,17 @@ export function createPanelData({ collect, readContext, now = Date.now }) {
     return snapshot
   }
 
-  // Changes the trail a request names (actionRequest in actions.mjs) in its workspace's entry, and in
-  // reads of that workspace that began before `at`, or in every one when it is `final`.
-  function amend({ path, environment, trail, branch }, apply, { at, final = false }) {
-    const entry = (data?.workspaces ?? []).find((e) => e.workspace.path === path && (e.workspace.server?.environment ?? null) === environment)
-    const shown = [entry?.data?.trail, ...(entry?.data?.trails ?? [])].find((value) => value?.number === trail && value.branch === branch)
-    if (!shown) return
-    const change = { path, environment, trail, branch, number: shown.change ?? null, apply, at, final }
-    const key = JSON.stringify([path, environment, trail, branch, change.number])
-    if (changes.get(key)?.final) return
+  // Changes the trail a request names (actionRequest in actions.mjs, with its change's `number`) in its
+  // workspace's entry, and in reads of that workspace that began before `at`, or in every one when it is
+  // `final`. It counts even while the data doesn't show the trail: a read may bring it back. What is
+  // older than the last change says nothing new.
+  function amend({ path, environment, trail, branch, number }, apply, { at, final = false }) {
+    const key = JSON.stringify([path, environment, trail, branch, number])
+    const last = changes.get(key)
+    if (last?.final || (last && !final && at < last.at)) return
+    const change = { path, environment, trail, branch, number, apply, at, final }
     changes.set(key, change)
-    data = { ...data, workspaces: data.workspaces.map((e) => amendEntry(e, change)) }
+    if (data) data = { ...data, workspaces: data.workspaces.map((e) => amendEntry(e, change)) }
   }
 
   // A read outlives the request that started it, since others may be waiting on it, so it takes no

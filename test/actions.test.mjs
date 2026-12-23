@@ -133,7 +133,13 @@ function acting({ blockers = [] } = {}) {
   const run = (host, args) => new Promise((resolve) => calls.push({ args, finish: (stdout = '', code = 0) => resolve({ code, stdout, stderr: code ? 'offline' : '' }) }))
   const start = (action) =>
     performAction({ action, trail: value.number, branch: value.branch, path: WSL_A, environment: null }, { panel, run, announce: () => announced++, now: () => clock, log: { log() {}, error() {} } })
-  return { panel, reads, calls, change, start, tick: () => (clock += 1000), shown: () => panel.data.workspaces[0], announced: () => announced }
+  // Entire's answer to `trail show` once every gate passed, or with the approval still missing.
+  const answer = (approved) => {
+    const gates = change.mergeability.gates.map((gate) => ({ ...gate, status: approved || gate.gate_type !== 'approvals' ? 'passed' : 'failed' }))
+    const now = { ...change, status: 'open', mergeability: { ...change.mergeability, mergeable: approved, conflict_status: 'clean', gates } }
+    return JSON.stringify({ ...rawTrail, status: 'open', changes: rawTrail.changes.map((value) => (value === change ? now : value)) })
+  }
+  return { panel, reads, calls, answer, snapshot, start, tick: () => (clock += 1000), shown: () => panel.data.workspaces[0], announced: () => announced }
 }
 
 test('a merge answers once Entire has merged, showing the change merged, and reads the rest after', async () => {
@@ -170,7 +176,7 @@ test("a read that began before a merge can't show the change open again", async 
 })
 
 test('an approval answers at once with Merge off, then only the trail is read to update its gates', async () => {
-  const { reads, calls, change, start, tick, shown, announced } = acting({ blockers: ['Not approved yet (0 of 1)'] })
+  const { reads, calls, answer, start, tick, shown, announced } = acting({ blockers: ['Not approved yet (0 of 1)'] })
   const approving = start('approve')
   tick()
   calls[0].finish()
@@ -179,9 +185,7 @@ test('an approval answers at once with Merge off, then only the trail is read to
   assert.equal(announced(), 0)
   assert.deepEqual(calls[1].args, ['trail', 'show', String(rawTrail.number), '--json'])
 
-  const gates = change.mergeability.gates.map((gate) => ({ ...gate, status: 'passed' }))
-  const passed = { ...change, status: 'open', mergeability: { ...change.mergeability, mergeable: true, conflict_status: 'clean', gates } }
-  calls[1].finish(JSON.stringify({ ...rawTrail, status: 'open', changes: rawTrail.changes.map((value) => (value === change ? passed : value)) }))
+  calls[1].finish(answer(true))
   await settled
   assert.deepEqual(shown().data.trail.blockers, [])
   assert.equal(shown().data.trail.findings.open, 3, 'what an approval leaves alone stays')
@@ -214,4 +218,34 @@ test('an action Entire refuses changes nothing the panel shows', async () => {
   assert.equal(shown().data.trail.open, true)
   assert.equal(shown().rev, undefined)
   assert.equal(reads.length, 0)
+})
+
+test('a slow gate check of an earlier approval never replaces a later one', async () => {
+  const { calls, answer, start, tick, shown } = acting({ blockers: ['Not approved yet (0 of 1)'] })
+  tick()
+  const first = start('approve')
+  calls[0].finish()
+  const { settled: slow } = await first
+  tick()
+  const second = start('approve')
+  calls[2].finish()
+  const { settled: quick } = await second
+  calls[3].finish(answer(true))
+  await quick
+  assert.deepEqual(shown().data.trail.blockers, [])
+  calls[1].finish(answer(false))
+  await slow
+  assert.deepEqual(shown().data.trail.blockers, [])
+})
+
+test('a merge is remembered though its trail left the panel while Entire merged', async () => {
+  const { panel, calls, snapshot, start, tick, shown } = acting()
+  const merging = start('merge')
+  // The checkout went to another branch, whose read replaced this one's entry.
+  panel.add({ ...snapshot(1500), data: {} })
+  tick()
+  calls[0].finish()
+  await merging
+  panel.add(snapshot(1200))
+  assert.equal(shown().data.trail.changeStatus, 'merged')
 })

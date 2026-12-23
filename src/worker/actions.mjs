@@ -104,18 +104,20 @@ export async function readGates(request, { data, signal, run = runEntire } = {})
 // finds; `settled` resolves once it is over. `panel` is createPanelData's.
 export async function performAction(request, { panel, announce, run = runEntire, now = Date.now, log = console } = {}) {
   const started = now()
+  // Taken before Entire runs: a read meanwhile may replace the entry the click was on.
+  const target = { ...request, number: requestedTrail(confirmedEntry(panel.data, request), request)?.change ?? null }
   const message = await runAction(request, { data: panel.data, run })
   const done = now()
   log.log(`${message.replace(/\.$/, '')} (${done - started} ms)`)
   const merged = request.action === 'merge'
-  panel.amend(request, merged ? asMerged : asApproved, { at: done, final: merged })
+  panel.amend(target, merged ? asMerged : asApproved, { at: done, final: merged })
   const data = panel.data
   // The action happened even if these reads fail; the panel's next read catches up.
   const readAll = () => panel.readAgain().catch((error) => log.error(`Reading Entire after the ${request.action} failed: ${error.message}`))
   const recheck = async () => {
     const at = now()
     try {
-      panel.amend(request, await readGates(request, { data: panel.data, run }), { at })
+      panel.amend(target, await readGates(request, { data: panel.data, run }), { at })
       announce()
     } catch (error) {
       log.error(`Checking the gates of trail #${request.trail} failed: ${error.message}`)
