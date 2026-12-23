@@ -42,7 +42,8 @@ the versions filled in.
 - **The Entire CLI, installed and logged in where your repos live:**
   - Repos on this computer: Entire on the PATH Orca starts with.
   - Repos in WSL: Entire inside that WSL distro, logged in there. The plugin runs it through `wsl.exe`
-    in a login shell, so `~/.local/bin` counts.
+    in a login shell, so `~/.local/bin` counts. This includes workspaces on the server Orca itself runs
+    in WSL ("Ubuntu (WSL)").
   - Repos on a paired Orca server: Entire on this computer, logged in to an account that can see the
     repository, for the trail and findings. For status and checkpoints, the plugin also needs SSH to the
     server (see [Paired servers](#paired-servers)).
@@ -95,8 +96,8 @@ The plugin runs everything from Orca's plugin worker on this computer, as you:
   <branch>` and `trail merge <number> --branch <branch>`, never with `--force`. It sets
   `ENTIRE_TELEMETRY_OPTOUT=1`, so its calls send Entire no usage analytics.
 - `git diff --shortstat` against the trail's base branch, for the line counts.
-- Orca's own CLI (`terminal show`, `worktree list`, `repo list`, `environment show`), to find the
-  focused workspace's path.
+- Orca's own CLI (`terminal show`, `worktree list`, `repo list`, `environment list`,
+  `environment show`), to find the focused workspace's path.
 - `wsl.exe` for WSL workspaces, and `ssh` for paired servers.
 - On Windows, for paired servers only: the saved SSH targets in Orca's profile database
   (`%APPDATA%\orca\profiles\<profile>\profile-state.db`), opened read-only.

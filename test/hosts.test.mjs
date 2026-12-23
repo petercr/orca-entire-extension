@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
-import { branchName, entireCommand, gitCommand, safeRepoUrl, serverHost, shellQuote, workspaceHost } from '../src/worker/hosts.mjs'
+import { branchName, entireCommand, gitCommand, safeRepoUrl, serverHost, shellQuote, workspaceHost, wslPath } from '../src/worker/hosts.mjs'
 
 test('WSL UNC paths map to a distro and a Linux path', () => {
   assert.deepEqual(workspaceHost('\\\\wsl.localhost\\Ubuntu\\home\\peterc\\ccw'), {
@@ -15,6 +15,11 @@ test('WSL UNC paths map to a distro and a Linux path', () => {
     path: '/home/me/app'
   })
   assert.deepEqual(workspaceHost('//wsl.localhost/Ubuntu/home/me'), { kind: 'wsl', distro: 'Ubuntu', path: '/home/me' })
+})
+
+test("a path from Orca's WSL server maps to the same host as its UNC path", () => {
+  assert.equal(wslPath('Ubuntu', '/home/peterc/ccw'), '\\\\wsl.localhost\\Ubuntu\\home\\peterc\\ccw')
+  assert.deepEqual(workspaceHost(wslPath('Ubuntu-22.04', '/home/me/my app')), { kind: 'wsl', distro: 'Ubuntu-22.04', path: '/home/me/my app' })
 })
 
 test('other paths stay local', () => {

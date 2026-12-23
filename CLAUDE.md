@@ -74,6 +74,12 @@ approval again when the manifest asks for more. The mirror copies only the paths
   opens a Windows Terminal window.
 - WSL workspaces arrive as `\\wsl.localhost\<distro>\...` paths. The worker runs `entire` inside WSL
   through `wsl.exe`, which uses the WSL Entire login, not the Windows one.
+- Newer Orcas (seen in 1.4.320) run WSL as a paired server of its own, `wsl:ubuntu` "Ubuntu (WSL)", with
+  Linux paths. Its environment has `orcadDeployment.kind` `wsl` and the distro, and no SSH target, so
+  `serverResolution` turns the path back into the `\\wsl.localhost` form and the rest treats it as WSL.
+- Take the paired servers from `orca environment list`, not from a listing's
+  `hostScope.omittedHostSelectors`: that leaves the WSL server out, and it quotes names with spaces
+  (`--environment "Endo VPS Server"`), which `environment show` rejects as unknown.
 - A workspace on a paired Orca server (the VPS) isn't in the desktop runtime: before 1.4.265 `readContext`
   gave its repo's name, an empty branch and no terminals (now its own name and branch, and its id), and the Orca CLI reaches it only with `--environment <name>`. The
   worker reads its trail and findings with the Windows `entire --repo <origin URL> --branch <branch>`.

@@ -22,18 +22,22 @@ test('branch and name must both match, and archived workspaces never do', () => 
   )
 })
 
-test('paired servers come from the selectors a local listing left out', () => {
-  const hostScope = {
-    hostIds: ['local'],
-    omittedHostIds: ['runtime:c9b8', 'ssh:ssh-1'],
-    omittedHostSelectors: [
-      { hostId: 'runtime:c9b8', selector: '--environment Endo VPS Server' },
-      { hostId: 'ssh:ssh-1', selector: null }
-    ]
-  }
-  assert.deepEqual(pairedServers(hostScope), ['Endo VPS Server'])
-  assert.deepEqual(pairedServers(undefined), [])
-  assert.deepEqual(pairedServers({ hostIds: ['local'], omittedHostIds: [] }), [])
+// As `orca environment list --json` prints them: a VPS over an SSH tunnel, and the server Orca runs in WSL.
+const environments = [
+  { id: 'c9b8', name: 'Endo VPS Server', hostPlatform: 'linux', orcadDeployment: { sshTargetId: 'ssh-1' } },
+  { id: 'wsl:ubuntu', name: 'Ubuntu (WSL)', hostPlatform: 'linux', orcadDeployment: { kind: 'wsl', distro: 'Ubuntu' } }
+]
+
+test('paired servers come from the saved environments, with the distro of one in WSL', async () => {
+  const calls = []
+  const cli = async (args) => (calls.push(args), { environments })
+  assert.deepEqual(await pairedServers({ cli }), [
+    { name: 'Endo VPS Server', distro: null },
+    { name: 'Ubuntu (WSL)', distro: 'Ubuntu' }
+  ])
+  assert.deepEqual(calls, [['environment', 'list']])
+  assert.deepEqual(await pairedServers({ cli: async () => ({ environments: [] }) }), [])
+  assert.deepEqual(await pairedServers({ cli: async () => ({ environments: [{ name: 'Old' }] }) }), [{ name: 'Old', distro: null }])
 })
 
 // As `orca repo list` and `orca worktree list --environment "Endo VPS Server"` print them.
@@ -95,11 +99,9 @@ test('a server workspace matches by id whatever its name and branch', () => {
 function offlineServerCli({ terminalPath = null } = {}) {
   return async (args, { environment } = {}) => {
     if (environment) throw new Error('timed out')
+    if (args[0] === 'environment') return { environments: [{ name: 'VPS' }] }
     if (args[0] === 'terminal') return { terminal: { worktreePath: terminalPath } }
-    return {
-      worktrees: [{ id: 'r1::C:\\other', path: 'C:\\other', branch: 'refs/heads/main', displayName: 'main' }],
-      hostScope: { omittedHostSelectors: [{ selector: '--environment VPS' }] }
-    }
+    return { worktrees: [{ id: 'r1::C:\\other', path: 'C:\\other', branch: 'refs/heads/main', displayName: 'main' }] }
   }
 }
 const focus = (context) => ({ host: { call: async () => context } })
@@ -117,6 +119,43 @@ test("without a terminal, an id a silent server left open says so instead of gue
   assert.equal(resolved.path, null)
   assert.equal(resolved.via, 'server')
   assert.deepEqual(resolved.unreachable, ['VPS: timed out'])
+})
+
+// Orca 1.4.320 with WSL as its own server: the local listing's scope names the VPS, quoted, and not WSL.
+async function pairedCli(args, { environment } = {}) {
+  if (args[0] === 'environment') return { environments }
+  if (args[0] === 'terminal') throw new Error('terminal belongs to another server')
+  if (!environment) {
+    return {
+      worktrees: [],
+      hostScope: { hostIds: ['local'], omittedHostIds: ['runtime:c9b8'], omittedHostSelectors: [{ hostId: 'runtime:c9b8', selector: '--environment "Endo VPS Server"' }] }
+    }
+  }
+  const wsl = environment === 'Ubuntu (WSL)'
+  if (!wsl && environment !== 'Endo VPS Server') throw new Error(`Unknown environment: ${environment}`)
+  if (args[0] === 'repo') return { repos: wsl ? [{ id: '01b4', displayName: 'one_test' }] : repos }
+  return {
+    worktrees: wsl
+      ? [{ id: '01b4::/home/me/one_test', identity: { key: 'wt2:local:905f', instanceId: '905f' }, repoId: '01b4', displayName: 'fix/550', branch: 'refs/heads/fix/550', path: '/home/me/one_test' }]
+      : worktrees
+  }
+}
+
+test("a workspace on Orca's WSL server resolves to its Windows path, read inside WSL", async () => {
+  for (const workspaceId of ['01b4::/home/me/one_test', 'identity:wt2:local:905f']) {
+    const context = { workspaceId, displayName: 'fix/550', branch: 'fix/550', terminals: [{ id: 't1' }] }
+    const resolved = await resolveFocusedWorkspace(focus(context), { cli: pairedCli })
+    assert.equal(resolved.path, '\\\\wsl.localhost\\Ubuntu\\home\\me\\one_test')
+    // No server: it isn't reached over SSH, and the panel's actions run in the checkout.
+    assert.equal(resolved.server, undefined)
+  }
+})
+
+test("a VPS's workspace keeps its server's plain name, though the listing quotes it", async () => {
+  const context = { workspaceId: 'd735::/home/ubuntu/leadgen', displayName: 'main', branch: 'main', terminals: [] }
+  const resolved = await resolveFocusedWorkspace(focus(context), { cli: pairedCli })
+  assert.equal(resolved.path, '/home/ubuntu/leadgen')
+  assert.equal(resolved.server.environment, 'Endo VPS Server')
 })
 
 test('a server match counts only when it is the only one and every server answered', () => {
