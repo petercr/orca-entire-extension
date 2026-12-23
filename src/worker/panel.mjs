@@ -56,16 +56,51 @@ export function findShown(data, context) {
   return byName.length === 1 ? byName[0] : null
 }
 
+// The entry with `change` applied to the trail it names, and a new `rev`, which tells the panel that an
+// entry of the same read has changed. An entry read after the action already has its result, unless the
+// change is `final`: a merged change never opens again, though Entire may take a moment to say so.
+export function amendEntry(entry, change) {
+  const { path, environment, trail, branch, number, apply, at, final } = change
+  if (entry.workspace.path !== path || (entry.workspace.server?.environment ?? null) !== environment) return entry
+  if (!final && Date.parse(entry.at) >= at) return entry
+  const wanted = (value) => value?.number === trail && value.branch === branch && (value.change ?? null) === number && value.open
+  const { data } = entry
+  const list = Array.isArray(data?.trails) ? data.trails : []
+  if (!wanted(data?.trail) && !list.some(wanted)) return entry
+  const amend = (value) => (wanted(value) ? apply(value) : value)
+  return {
+    ...entry,
+    rev: (entry.rev ?? 0) + 1,
+    data: { ...data, ...(data.trail ? { trail: amend(data.trail) } : {}), ...(Array.isArray(data.trails) ? { trails: data.trails.map(amend) } : {}) }
+  }
+}
+
 // The panel's data and the reads that fill it. `collect` reads Entire for the focused workspace (a
 // snapshot), `readContext` asks Orca which workspace that is. One read runs at a time: a request
 // that finds one running waits for it, and reads again only if focus moved meanwhile.
 export function createPanelData({ collect, readContext, now = Date.now }) {
   let data = null
   let reading = null
+  // What the panel's actions changed, by change. A read that began before an action can end after it, and
+  // its old answer mustn't undo what the panel shows, or offer to merge again.
+  const changes = new Map()
 
   function add(snapshot) {
-    if (snapshot.workspace) data = mergeEntry(data, panelEntry(snapshot))
+    if (snapshot.workspace) data = mergeEntry(data, [...changes.values()].reduce(amendEntry, panelEntry(snapshot)))
     return snapshot
+  }
+
+  // Changes the trail a request names (actionRequest in actions.mjs) in its workspace's entry, and in
+  // reads of that workspace that began before `at`, or in every one when it is `final`.
+  function amend({ path, environment, trail, branch }, apply, { at, final = false }) {
+    const entry = (data?.workspaces ?? []).find((e) => e.workspace.path === path && (e.workspace.server?.environment ?? null) === environment)
+    const shown = [entry?.data?.trail, ...(entry?.data?.trails ?? [])].find((value) => value?.number === trail && value.branch === branch)
+    if (!shown) return
+    const change = { path, environment, trail, branch, number: shown.change ?? null, apply, at, final }
+    const key = JSON.stringify([path, environment, trail, branch, change.number])
+    if (changes.get(key)?.final) return
+    changes.set(key, change)
+    data = { ...data, workspaces: data.workspaces.map((e) => amendEntry(e, change)) }
   }
 
   // A read outlives the request that started it, since others may be waiting on it, so it takes no
@@ -96,6 +131,7 @@ export function createPanelData({ collect, readContext, now = Date.now }) {
       return data
     },
     add,
+    amend,
     // Reads Entire unless the panel's entry for the focused workspace is younger than maxAgeMs (0
     // always reads), and answers with all the data.
     async read({ maxAgeMs = 0 } = {}) {
