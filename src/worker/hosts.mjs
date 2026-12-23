@@ -1,6 +1,7 @@
 import { tmpdir } from 'node:os'
 
-// Orca reports WSL workspaces as UNC paths, while the plugin worker always runs on the desktop host.
+// WSL workspaces come as UNC paths (from Orca, or from wslPath below when Orca's WSL server has them),
+// while the plugin worker always runs on the desktop host.
 // Entire has to run where the repo and its login live, so each workspace path maps to a host.
 
 const WSL_UNC = /^\\\\wsl(?:\.localhost|\$)\\([^\\]+)(\\.*)?$/i
@@ -9,6 +10,11 @@ export function workspaceHost(workspacePath) {
   const match = WSL_UNC.exec(workspacePath.replaceAll('/', '\\'))
   if (!match) return { kind: 'local', path: workspacePath }
   return { kind: 'wsl', distro: match[1], path: (match[2] ?? '\\').replaceAll('\\', '/') }
+}
+
+// The other way: a path inside a distro, as Orca's WSL server gives it, in the form Windows uses.
+export function wslPath(distro, path) {
+  return `\\\\wsl.localhost\\${distro}${path.replaceAll('/', '\\')}`
 }
 
 // A workspace on a paired Orca server (a VPS). Trails and findings live on Entire's server, so this

@@ -6,14 +6,16 @@ Orca already surfaces GitHub pull requests and checks.
 Status: phases 0 and 0.5 done. 0.1.0 is listed in Orca's community catalog (2026-11-14), as
 `petercr.entire`. 0.2.0 (2026-12-09) adds Approve and Merge, the repository's other open changes, and
 finds a paired server's workspace by Orca's workspace id: 0.1.0 matched it by name and branch, so a
-VPS workspace named `main` on `main` collided with the local ones. Next: screenshots of the real
-panel, then phase 1's spikes and phase 2's commands.
+VPS workspace named `main` on `main` collided with the local ones. 0.2.1 (2026-12-23) finds workspaces
+on the server Orca now runs in WSL, and reads a VPS's status and checkpoints over SSH again. Next:
+screenshots of the real panel, then phase 1's spikes and phase 2's commands.
 
 ## Environment
 
 - Orca desktop runs on Windows (1.4.250 since 2026-11-05; the plan began on 1.4.245). Plugins are in
   alpha: manifest format 2. The plugin targets Orca 1.4.246 or later for host API 1.2.
-- Most Orca and Entire projects live in WSL (`\\wsl.localhost\Ubuntu\...`). Others live
+- Most Orca and Entire projects live in WSL (`\\wsl.localhost\Ubuntu\...`), which Orca runs as a paired
+  server of its own, "Ubuntu (WSL)" (seen in 1.4.320). Others live
   on a VPS that Orca reaches as a paired Orca server (`orca environment list`: "Endo VPS Server", an
   orcad over an SSH tunnel to `ubuntu@15.204.88.195`).
 - Entire CLI `0.12.3-nightly` on both sides: WSL (keyring login) and Windows in `%USERPROFILE%\.local\bin`

@@ -1,3 +1,4 @@
+import { wslPath } from './hosts.mjs'
 import { orcaCli } from './orca-cli.mjs'
 
 // readContext names the focused workspace's branch and terminals but not its path. Orca 1.4.265 adds
@@ -5,7 +6,8 @@ import { orcaCli } from './orca-cli.mjs'
 // exactly, on this desktop or a paired server. Without one, a terminal handle does; branch plus name
 // is the fallback when it has none. A workspace on a paired Orca server (a VPS) is not in this
 // desktop's runtime at all: older Orcas give its repo's name, an empty branch and no terminals, so
-// the paired servers are asked as well.
+// the paired servers are asked as well. Orca also runs WSL as such a server ("Ubuntu (WSL)"), whose
+// workspaces are on this computer all the same.
 // `cli` stands in for the Orca CLI in tests.
 export async function resolveFocusedWorkspace(orca, { signal, cli = orcaCli } = {}) {
   const context = await orca.host.call('workspace.readContext', {}, { signal })
@@ -25,22 +27,22 @@ export async function resolveFocusedWorkspace(orca, { signal, cli = orcaCli } = 
   }
   // The id is known but a server that didn't answer may hold it: say so rather than guess by name.
   if (byId) return byId
-  const { worktrees, hostScope } = await cli(['worktree', 'list', '--limit', '500'], { signal })
+  const { worktrees } = await cli(['worktree', 'list', '--limit', '500'], { signal })
   const candidates = matchWorktrees(worktrees, context).map((worktree) => worktree.path)
   if (candidates.length > 0 || context.terminals.length > 0) {
     return { context, path: candidates.length === 1 ? candidates[0] : null, via: 'branch', candidates }
   }
-  return resolveOnServers(context, pairedServers(hostScope), { signal, cli })
+  return resolveOnServers(context, await pairedServers({ signal, cli }), { signal, cli })
 }
 
 // The workspace readContext's id names, here or on a paired server; an unresolved result (no path)
 // when a server didn't answer; or null when every listing answered and none has it (a folder
 // workspace, say), and the other ways of finding it apply.
 async function resolveById(context, { signal, cli }) {
-  const { worktrees, hostScope } = await cli(['worktree', 'list', '--limit', '500'], { signal })
+  const { worktrees } = await cli(['worktree', 'list', '--limit', '500'], { signal })
   const local = worktrees.find((worktree) => !worktree.isArchived && isWorkspace(worktree, context.workspaceId))
   if (local) return { context, path: local.path, via: 'id', candidates: [local.path] }
-  const environments = pairedServers(hostScope)
+  const environments = await pairedServers({ signal, cli })
   if (environments.length === 0) return null
   const byId = (worktrees, repos) => matchServerWorktreeById(worktrees, repos, context.workspaceId)
   const { matches, unreachable } = await listServers(environments, byId, { signal, cli })
@@ -71,13 +73,13 @@ export function matchServerWorktreeById(worktrees, repos, workspaceId) {
 async function listServers(environments, match, { signal, cli }) {
   const unreachable = []
   const found = await Promise.all(
-    environments.map(async (environment) => {
+    environments.map(async ({ name: environment, distro }) => {
       try {
         const [{ repos }, { worktrees }] = await Promise.all([
           cli(['repo', 'list'], { signal, environment }),
           cli(['worktree', 'list', '--limit', '500'], { signal, environment })
         ])
-        return match(worktrees, repos).map((found) => ({ ...found, environment }))
+        return match(worktrees, repos).map((found) => ({ ...found, environment, distro }))
       } catch (error) {
         unreachable.push(`${environment}: ${error.message}`)
         return []
@@ -95,10 +97,13 @@ async function resolveOnServers(context, environments, { signal, cli }) {
 
 // Only the repo's name identifies a server's workspace, so a match counts only when it is the sole one
 // and every server answered: a server that didn't may hold the focused workspace under the same name.
+// A WSL server's workspace resolves to its path as Windows sees it and no `server`, so it is read
+// inside WSL like one the desktop opened itself.
 export function serverResolution(context, matches, unreachable = []) {
   const candidates = matches.map((match) => `${match.environment} ${match.worktree.path}`)
   if (matches.length !== 1 || unreachable.length > 0) return { context, path: null, via: 'server', candidates, unreachable }
-  const [{ environment, worktree, repo }] = matches
+  const [{ environment, distro, worktree, repo }] = matches
+  if (distro) return { context, path: wslPath(distro, worktree.path), via: 'server', candidates, unreachable }
   return {
     context,
     path: worktree.path,
@@ -121,12 +126,15 @@ export function matchWorktrees(worktrees, { branch, displayName }) {
   )
 }
 
-// The paired Orca servers a local listing left out, by the name `--environment` takes. SSH hosts
-// without a server of their own have no selector, and the CLI can't reach them.
-export function pairedServers(hostScope) {
-  return (hostScope?.omittedHostSelectors ?? [])
-    .map((host) => /^--environment (.+)$/.exec(host.selector ?? '')?.[1])
-    .filter(Boolean)
+// The Orca servers this desktop is paired with: the name `--environment` takes and, for the one Orca
+// runs in WSL, its distro. A local listing's hostScope won't do: it leaves the WSL server out, and
+// quotes names with spaces, which `environment show` doesn't accept.
+export async function pairedServers({ signal, cli = orcaCli } = {}) {
+  const { environments } = await cli(['environment', 'list'], { signal })
+  return (environments ?? []).map(({ name, orcadDeployment }) => ({
+    name,
+    distro: orcadDeployment?.kind === 'wsl' ? (orcadDeployment.distro ?? null) : null
+  }))
 }
 
 // A server's workspace reaches readContext with its repo's display name and no branch. Should Orca
