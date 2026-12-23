@@ -1,0 +1,31 @@
+both load, approved and merged, tag v0.2.2
+
+---
+
+ok now it's approved and merged
+
+---
+
+Pull request #14 (https://github.com/petercr/orca-entire-extension/pull/14) was merged into main by petercr as 1a9b32e, so T3 Code stopped watching it.
+
+---
+
+switch back to main and pull
+
+---
+
+while we wait for the new pub, lets work on trying to improve the perf. it takes quiet a while to approve the trail & then a while to merge it. feels like we can do it pretty fast from the cli so we can improve the speed here
+
+---
+
+<task-notification>
+<task-id>bqw3vkllx</task-id>
+<tool-use-id>toolu_01LPJTcdnPHHF74XuiwgfpgH</tool-use-id>
+<output-file>C:\Users\pcruc\AppData\Local\Temp\claude\7fb88310f07ab38d\6a0f0c04-9fa9-4cb3-a194-e291dc022df4\tasks\bqw3vkllx.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for the catalog to list 0.2.2" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+ok i did it. approve was much much faster, and merge was faster. so it owrked
