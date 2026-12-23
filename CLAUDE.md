@@ -21,7 +21,8 @@ results, the architecture, the phases and what we have asked the Orca team for.
 - `.github/ISSUE_TEMPLATE/`: the issue forms. The panel's link fills `bug_report.yml`'s `environment`
   field by its id, so keep that id when you edit the form.
 - `test/`: unit tests.
-- `scripts/orca-harness/`: runs the worker inside `Orca.exe` the way Orca does, with a fake host API.
+- `scripts/orca-harness/`: runs the worker inside `Orca.exe`, or Orca's Bun runtime with `--bun`, the way
+  Orca does, with a fake host API.
 - `scripts/dev-mirror.mjs`: copies the plugin's files to a folder outside the repo for Orca's
   Development folders, and with `--watch` keeps it in sync.
 
@@ -33,7 +34,8 @@ Run these with Windows Node from the repo root:
 - `node scripts/orca-harness/launch.mjs <scenario>`, where the scenario is `no-terminal`, `none`,
   `local-entire`, `terminal <handle>` with a handle from `orca terminal list --json`, `id <workspace id>`
   with an id or `identity:<key>` from `orca worktree list --json`, or `repo <name>` for a
-  paired server's workspace, named as in `orca repo list --environment <server>`.
+  paired server's workspace, named as in `orca repo list --environment <server>`. Add `--bun` to run it
+  in Orca's Bun runtime; check a worker change in both.
 
 From a WSL terminal, `cd "/mnt/c/Users/pcruc/Web Projects/orca-entire-extension"` and call Windows Node
 by path, `"/mnt/c/Program Files/nodejs/node.exe"`: WSL has `appendWindowsPath=false`, so `node.exe` is
@@ -61,6 +63,10 @@ approval again when the manifest asks for more. The mirror copies only the paths
   the worker's own reads included, so loading the repo itself fails with "changed or was disabled
   during activation". Hence the mirror. The manifest has to stay at the repo root: the community
   catalog lists only repos with `orca-plugin.json` there. Catalog installs hash only committed files.
+- Orca runs the worker in one of two programs, by a staged rollout that can switch on a restart without
+  an Orca update: its own binary (Node 24), or a Bun runtime, `resources\runtime\bun-aot\orca-runtime.exe`
+  (reports Node 26). So `process.execPath` doesn't say where Orca is: the Bun one gets the resources
+  folder in `ORCA_APP_RESOURCES_PATH` (`orcaCliPath`). The plugin's Logs show the Node version.
 - The worker's env is an allowlist built from Orca's own process: there is no APPDATA (`desktopEnv`
   derives it for `orca.exe`), and Orca needs a restart to see PATH changes.
 - `workspace.readContext` has no path. Since Orca 1.4.265 it gives workers a `workspaceId` (the

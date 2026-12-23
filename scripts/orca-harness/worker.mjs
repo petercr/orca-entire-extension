@@ -1,4 +1,4 @@
-// Runs inside Orca.exe with ELECTRON_RUN_AS_NODE=1, like Orca's plugin worker, with a fake host API.
+// Runs inside Orca.exe or its Bun runtime (see launch.mjs), like Orca's plugin worker, with a fake host API.
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 
