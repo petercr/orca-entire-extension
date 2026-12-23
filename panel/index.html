@@ -781,7 +781,7 @@
         // button waiting for it, acting the action running, outcome the last one's result; each names
         // its trail as 'number:branch' so it shows only on that trail.
         var ARM_MS = 4000
-        // Merging runs on Entire's server, then the worker reads Entire again; Orca allows 120 s.
+        // Merging runs on Entire's server, which checks the gates first; Orca allows 120 s.
         var ACT_TIMEOUT_MS = 115000
         var armed = null
         var armTimer = null
@@ -1199,9 +1199,9 @@
         }
 
         // The request names the workspace the click was in, so the worker acts there even if focus has
-        // moved since. It checks that workspace still shows the trail, runs Entire, reads it again and
-        // answers with { message, data }. origin is the clicked button's box, where a merge that went
-        // through sparkles.
+        // moved since. It checks that workspace still shows the trail, runs Entire and answers with
+        // { message, data } once that is done; what it reads after comes with entire.changed. origin is
+        // the clicked button's box, where a merge that went through sparkles.
         function act(action, value, entry, origin) {
           var key = trailKey(value, entry)
           var where = workspaceOf(entry)
@@ -1564,7 +1564,7 @@
         }
 
         // Keep this the same as the manifest's version (test/panel.test.mjs checks it).
-        var PLUGIN_VERSION = '0.2.2'
+        var PLUGIN_VERSION = '0.2.3'
         var NEW_ISSUE_URL = 'https://github.com/petercr/orca-entire-extension/issues/new'
         var REPORT_ICON = ['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6']
 
@@ -1638,7 +1638,7 @@
           var entry = context ? findEntry(context) : null
           noteFocus(context, entry)
           var problem = readError && readError.code + ': ' + readError.message
-          var signature = JSON.stringify([context, entry && entry.at, error && error.code, reads, refreshing, problem, armed, acting, outcome, picked, Math.floor(Date.now() / 60000)])
+          var signature = JSON.stringify([context, entry && entry.at, entry && entry.rev, error && error.code, reads, refreshing, problem, armed, acting, outcome, picked, Math.floor(Date.now() / 60000)])
           if (signature === shown) return
           shown = signature
           root.textContent = ''

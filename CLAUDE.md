@@ -115,6 +115,11 @@ approval again when the manifest asks for more. The mirror copies only the paths
   worker posts `entire.changed` and the panel asks `entire.data`. A post carries at most 256 KiB and
   an answer 1 MiB, so data never goes in a post, and `mergeEntry` drops the oldest workspaces past
   the limit.
+- Approve and Merge answer as soon as Entire has done them (`performAction` in `actions.mjs`); the reads
+  after run behind the answer and reach the panel through `entire.changed`. A merge shows as merged at
+  once and then the workspace is read; an approval keeps Merge off and reads only that trail's gates. A
+  read that began before the action can end after it, so `amend` in `panel.mjs` applies the change to it
+  too. It also raises the entry's `rev`, because the panel redraws only when `at` or `rev` changes.
 - `workspace.changed` fires on focus and terminal changes but not on a branch checkout, so the panel
   also polls `readContext` every 5 seconds.
 - Orca's plugin frames get no permissions: no async Clipboard API (copy with `execCommand('copy')`
