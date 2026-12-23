@@ -1,0 +1,7 @@
+it looks like our entire extension is having trouble with the new way orca handles wsl on windows. lets debug and fix
+
+[Attached image "77rOJwNIAi.png" is saved at: C:\Users\pcruc\.t3\userdata\attachments\bb3b509c-f1aa-4e32-91f9-04ccf0ad7ec3-399024ae-7498-42cc-9f1e-61233dcf1f5c.png]
+
+---
+
+yes, put it on its own branch and release 0.2.1
