@@ -7,8 +7,9 @@ Status: phases 0 and 0.5 done. 0.1.0 is listed in Orca's community catalog (2026
 `petercr.entire`. 0.2.0 (2026-12-09) adds Approve and Merge, the repository's other open changes, and
 finds a paired server's workspace by Orca's workspace id: 0.1.0 matched it by name and branch, so a
 VPS workspace named `main` on `main` collided with the local ones. 0.2.1 (2026-12-23) finds workspaces
-on the server Orca now runs in WSL, and reads a VPS's status and checkpoints over SSH again. Next:
-screenshots of the real panel, then phase 1's spikes and phase 2's commands.
+on the server Orca now runs in WSL, and reads a VPS's status and checkpoints over SSH again. 0.2.2
+(2026-12-23) finds Orca's CLI when Orca runs the worker in its Bun runtime. Next: screenshots of the
+real panel, then phase 1's spikes and phase 2's commands.
 
 ## Environment
 
