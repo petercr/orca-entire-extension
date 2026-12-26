@@ -92,7 +92,7 @@ export async function readGates(request, { data, signal, run = runEntire } = {})
   const host = entryHost(entry)
   const args = ['trail', 'show', String(request.trail), ...(host.kind === 'server' ? ['--repo', host.repo] : []), '--json']
   const result = await run(host, args, { signal })
-  if (result.code !== 0) throw new Error(failureLine(result))
+  if (result.code !== 0) throw new Error(failureLine(result, host))
   const fresh = trailSummary(JSON.parse(result.stdout), { findings: { trail: { base: value.base } }, branch: value.branch, repository: value.repository })
   if (fresh.number !== value.number || fresh.branch !== value.branch || fresh.change !== value.change) throw new Error(`Entire answered with another change than ${request.branch}`)
   const { status, changeStatus, merge, open, blockers } = fresh
@@ -133,6 +133,6 @@ export async function runAction(request, { data, signal, run = runEntire } = {})
   checkShown(request, entry)
   const host = entryHost(entry)
   const result = await run(host, actionArgs(request, host), { signal, timeoutMs: ACTION_TIMEOUT_MS })
-  if (result.code !== 0) throw new Error(`Entire refused to ${ACTIONS[request.action].verb} trail #${request.trail}: ${failureLine(result)}`)
+  if (result.code !== 0) throw new Error(`Entire refused to ${ACTIONS[request.action].verb} trail #${request.trail}: ${failureLine(result, host)}`)
   return `${ACTIONS[request.action].done} trail #${request.trail} on ${request.branch}.`
 }

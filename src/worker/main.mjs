@@ -3,6 +3,7 @@
 // the panel's next request starts it again.
 import { actionRequest, performAction } from './actions.mjs'
 import { connectionNotice, connectionReport } from './doctor.mjs'
+import { createKeyringWatch, lockedDistro } from './keyring.mjs'
 import { createPanelData } from './panel.mjs'
 import { collectSnapshot } from './snapshot.mjs'
 
@@ -12,6 +13,8 @@ const AGENT_SETTLE_MS = 3000
 // 30 s, and the panel waits 100 s for its request; the focused branch's own steps come first either way.
 const COMMAND_BUDGET_MS = 20_000
 const PANEL_BUDGET_MS = 60_000
+// After the keyring opens, the focused workspace is read again unless it was read this recently.
+const UNLOCK_FRESH_MS = 60_000
 
 export default function activate(orca) {
   const notify = (notice, signal) =>
@@ -34,6 +37,7 @@ export default function activate(orca) {
   const collect = async (budgetMs, signal) => {
     const snapshot = await collectSnapshot(orca, { signal, deadline: Date.now() + budgetMs })
     console.log(connectionReport(orca, snapshot))
+    keyring.note(snapshot)
     return snapshot
   }
 
@@ -47,6 +51,17 @@ export default function activate(orca) {
   const panel = createPanelData({
     collect: () => collect(PANEL_BUDGET_MS).then(announceIfAdded),
     readContext: () => orca.host.call('workspace.readContext', {})
+  })
+
+  // What a locked keyring kept from the panel is out of date once it opens. The focused workspace is read
+  // again now, any other when the user switches to it.
+  const keyring = createKeyringWatch({
+    onUnlock: async (distro) => {
+      console.log(`The keyring in WSL ${distro} is open; reading Entire again`)
+      panel.expire((entry) => lockedDistro(entry) === distro)
+      announce()
+      await panel.read({ maxAgeMs: UNLOCK_FRESH_MS })
+    }
   })
 
   orca.panels?.handle('entire.data', async () => panel.data)

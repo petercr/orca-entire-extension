@@ -4,6 +4,7 @@
 // worker shows each listed trail and keeps the changes that are open in this repository.
 import { failureLine, runEntire } from './entire-cli.mjs'
 import { diffStat } from './git.mjs'
+import { isKeyringFailure } from './keyring.mjs'
 import { trailSummary } from './trail.mjs'
 
 // The newest open trails of the repository the worker shows; the step says when there were more.
@@ -88,7 +89,7 @@ export async function collectTrails(host, { origin, current = null, branch = nul
 
   const listArgs = ['trail', 'list', '--project', ref.project, '--repo', origin, '--status', 'open', '--limit', String(LIST_LIMIT), '--json']
   const listed = await call(listArgs)
-  if (!listed.ok) return { step: { ...step, text: listed.text, ms: now() - started }, trails: [] }
+  if (!listed.ok) return { step: { ...step, ...(listed.locked ? { locked: true } : {}), text: listed.text, ms: now() - started }, trails: [] }
   const items = (Array.isArray(listed.value?.items) ? listed.value.items : []).filter((item) => Number.isSafeInteger(item?.number))
   const shown = items.slice(0, TRAIL_LIMIT)
 
@@ -143,7 +144,7 @@ async function callEntire(host, args, run, options) {
   } catch (error) {
     return { ok: false, text: error.message }
   }
-  if (result.code !== 0) return { ok: false, text: failureLine(result) }
+  if (result.code !== 0) return { ok: false, locked: isKeyringFailure(result), text: failureLine(result, host) }
   try {
     return { ok: true, value: JSON.parse(result.stdout) }
   } catch {

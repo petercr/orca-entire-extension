@@ -103,6 +103,12 @@ export function createPanelData({ collect, readContext, now = Date.now }) {
     if (data) data = { ...data, workspaces: data.workspaces.map((e) => amendEntry(e, change)) }
   }
 
+  // Marks the entries that `matches` picks as out of date, however recent, so the next look at one reads
+  // it again.
+  function expire(matches) {
+    if (data) data = { ...data, workspaces: data.workspaces.map((e) => (matches(e) ? { ...e, stale: true } : e)) }
+  }
+
   // A read outlives the request that started it, since others may be waiting on it, so it takes no
   // signal; Entire's own timeouts bound it.
   function readNow() {
@@ -132,11 +138,13 @@ export function createPanelData({ collect, readContext, now = Date.now }) {
     },
     add,
     amend,
+    expire,
     // Reads Entire unless the panel's entry for the focused workspace is younger than maxAgeMs (0
     // always reads), and answers with all the data.
     async read({ maxAgeMs = 0 } = {}) {
       if (maxAgeMs > 0) {
-        const at = Date.parse((await shown())?.at)
+        const entry = await shown()
+        const at = entry?.stale ? NaN : Date.parse(entry?.at)
         if (Number.isFinite(at) && now() - at < maxAgeMs) return data
       }
       if (reading) {

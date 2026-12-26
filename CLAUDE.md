@@ -80,6 +80,12 @@ approval again when the manifest asks for more. The mirror copies only the paths
   opens a Windows Terminal window.
 - WSL workspaces arrive as `\\wsl.localhost\<distro>\...` paths. The worker runs `entire` inside WSL
   through `wsl.exe`, which uses the WSL Entire login, not the Windows one.
+- Entire in WSL keeps its login in the GNOME keyring, which is locked each time WSL starts. The first call
+  that needs it opens a password window and fails after `ENTIRE_KEYRING_TIMEOUT` (default 5 s; it needs a
+  unit, `10s`), while the window stays open. `keyring.mjs` sets 10 s, words the failure, and polls the
+  keyring's `Locked` property over D-Bus, which opens no window, to read again once it is unlocked. Don't
+  retry Entire itself while it is locked: after a dismissal each call opens the window again. To test it,
+  use a throwaway keyring in `dbus-run-session`, not the user's.
 - Newer Orcas (seen in 1.4.320) run WSL as a paired server of its own, `wsl:ubuntu` "Ubuntu (WSL)", with
   Linux paths. Its environment has `orcadDeployment.kind` `wsl` and the distro, and no SSH target, so
   `serverResolution` turns the path back into the `\\wsl.localhost` form and the rest treats it as WSL.

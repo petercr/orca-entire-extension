@@ -99,6 +99,7 @@ The plugin runs everything from Orca's plugin worker on this computer, as you:
 - Orca's own CLI (`terminal show`, `worktree list`, `repo list`, `environment list`,
   `environment show`), to find the focused workspace's path.
 - `wsl.exe` for WSL workspaces, and `ssh` for paired servers.
+- `busctl` in WSL, after a read found the keyring locked: only whether it still is, never what it holds.
 - On Windows, for paired servers only: the saved SSH targets in Orca's profile database
   (`%APPDATA%\orca\profiles\<profile>\profile-state.db`), opened read-only.
 
@@ -116,6 +117,9 @@ repo names or branches, and nothing is sent until you submit the issue.
 - **"Open a terminal in it and try again":** without a terminal, the plugin knows a workspace only by
   its name and branch, and many repos share `main`. A terminal in the workspace tells it which one.
 - **Entire not found, or an old version:** restart Orca after installing or updating Entire.
+- **"your WSL keyring is locked":** Entire keeps its WSL login in the Linux keyring, which locks each
+  time WSL starts. Enter its password in the window that opens; the panel then reads Entire again by
+  itself, for up to two minutes. After that, or if you closed the window, use ↻.
 - **"SSH to … failed" on a paired server:** add the server's key to the ssh-agent with `ssh-add`.
 - **"repository not on Entire for this computer's login":** log this computer's Entire in to an
   account that can see the repository.

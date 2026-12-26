@@ -293,6 +293,17 @@ test("the panel asks again when a read of the checkout's other branch replaced t
   assert.equal(requests.length, 1)
 })
 
+test('switching to a workspace whose entry the worker marked stale reads it again', async () => {
+  const { panel, requests, at } = panelAsks()
+  panel.show(onBranch('a'))
+  requests.shift().resolve({ workspaces: [entryOn('b', at()), { ...entryOn('c', at()), stale: true }] })
+  await settle()
+  panel.show(onBranch('b'))
+  assert.equal(requests.length, 0, 'fresh')
+  panel.show(onBranch('c'))
+  assert.equal(requests.length, 1)
+})
+
 test('the panel retries a failed read after 5 minutes, and data the worker posts clears the failure', async () => {
   const { panel, requests, at, tick } = panelAsks()
   panel.show(onBranch('a'))
