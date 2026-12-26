@@ -1,0 +1,48 @@
+Update on pull request #15 (https://github.com/petercr/orca-entire-extension/pull/15), which T3 Code is watching for you:
+- Checks failed on 2a92b59:
+  - Entire Gates https://entire.com/gh/petercr/-/trails/684/changes/orca-entire-extension/15
+- Every check has finished on 2a92b59: 4 passed, 1 still failing:
+  - Entire Gates https://entire.com/gh/petercr/-/trails/684/changes/orca-entire-extension/15
+
+Look into each item and act on it as your task requires. This PR stays linked and watched, so do not link, watch, or list it again. End your turn when you are done, and T3 Code wakes you on the next change. When you hand the work back to the user, call unwatch_pull_request first so the thread returns to their inbox.
+
+---
+
+approved and merged, tag v0.2.3
+
+---
+
+Note: the T3 server restarted, and this background work was cancelled before it finished. It will not report back on its own, so resume or restart what you still need and wait for its result:
+- shell: Wait for the catalog to report on v0.2.3 (id b92jzxkkn)
+
+---
+
+<task-notification>
+<task-id>bvxq11jj1</task-id>
+<tool-use-id>toolu_013s2jotCbRHRphotqckEsaY</tool-use-id>
+<output-file>C:\Users\pcruc\AppData\Local\Temp\claude\7fb88310f07ab38d\6a0f0c04-9fa9-4cb3-a194-e291dc022df4\tasks\bvxq11jj1.output</output-file>
+<status>completed</status>
+<summary>Background command "Wait for the catalog to list v0.2.3 and verify it" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+siwtch to main and pull, delete local branch
+
+---
+
+yes, delete those too
+
+---
+
+yes, remove the worktree and branch too
+
+---
+
+ok so now with the updated extention we're getting this error on wsl. works fine on vps or windows
+
+[Attached image "Orca_0FxFVF0neM.png" is saved at: C:\Users\pcruc\.t3\userdata\attachments\bb3b509c-f1aa-4e32-91f9-04ccf0ad7ec3-7e57c4f9-07da-4d75-bb85-480fa098c6ec.png]
+
+---
+
+yes build all 3 of those as 0.2.4 thanks
