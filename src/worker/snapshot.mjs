@@ -1,6 +1,7 @@
 import { failureLine, runEntire } from './entire-cli.mjs'
 import { diffStat, runGit, safeRef } from './git.mjs'
 import { serverHost, workspaceHost } from './hosts.mjs'
+import { isKeyringFailure } from './keyring.mjs'
 import { serverSshTarget } from './ssh-targets.mjs'
 import { trailSummary } from './trail.mjs'
 import { collectTrails } from './trails.mjs'
@@ -127,7 +128,9 @@ export async function collectSnapshot(orca, { signal, deadline = Infinity } = {}
   }
   const { step: trailsStep, trails } = await others
   data.trails = [...(data.trail ? [data.trail] : []), ...trails]
-  return { ...snapshot, workspace, steps: [version.step, ...results.map((result) => result.step), trailsStep], data }
+  // Whether a locked keyring kept anything from this read, the findings and the other trails' calls too.
+  const locked = [findings, ...results].some((result) => result.step.locked) || trailsStep.locked === true
+  return { ...snapshot, workspace, locked, steps: [version.step, ...results.map((result) => result.step), trailsStep], data }
 }
 
 // The workspace's origin URL, which names its repository and project on Entire. A paired server's
@@ -172,7 +175,10 @@ async function runStep(host, { key, label, args, byRepo = false, optional = fals
   } catch (error) {
     return { ok: false, step: { ...step, text: error.message } }
   }
-  if (result.code !== 0) return { ok: false, step: { ...step, text: explainFailure(host, result), ms: result.ms } }
+  if (result.code !== 0) {
+    const locked = isKeyringFailure(result) ? { locked: true } : {}
+    return { ok: false, step: { ...step, ...locked, text: explainFailure(host, result), ms: result.ms } }
+  }
   try {
     const value = parse(result.stdout)
     return { ok: true, value, step: { ...step, ok: true, text: summarize(value), ms: result.ms } }
@@ -183,7 +189,7 @@ async function runStep(host, { key, label, args, byRepo = false, optional = fals
 
 // Entire answers a repository it doesn't track, or this desktop's login can't see, with a bare 404.
 function explainFailure(host, result) {
-  const line = failureLine(result)
+  const line = failureLine(result, host)
   if (host.kind === 'server' && /repository not found/i.test(line)) return 'repository not on Entire for this computer’s login'
   // ssh exits 255 for its own failures, as opposed to the remote command's.
   if (host.kind === 'ssh' && result.code === 255) {
