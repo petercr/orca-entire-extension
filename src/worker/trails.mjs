@@ -76,7 +76,8 @@ function repoArgs(host) {
 // `trail show` of the focused branch's trail (or a promise of it; reused rather than shown again),
 // `branch` the focused branch, and `checkout` where git runs for the line counts (null when it can't).
 // Past `deadline` (a Date.now() time) no new call starts, so a command answers within Orca's limit
-// with the trails read so far, and the step says how many were left.
+// with the trails read so far, and the step says how many were left. `step.locked` says whether a locked
+// keyring failed any of the calls (keyring.mjs).
 export async function collectTrails(host, { origin, current = null, branch = null, checkout = null, deadline = Infinity, signal, run = runEntire, diff = diffStat, now = Date.now } = {}) {
   const step = { key: 'trails', label: 'Other trails', optional: true, ok: false }
   const started = now()
@@ -85,11 +86,16 @@ export async function collectTrails(host, { origin, current = null, branch = nul
   const late = () => now() >= deadline
   if (late()) return { step: { ...step, text: 'not checked: the read was out of time' }, trails: [] }
   // A call that starts gets the time left plus a little, so a slow one can't hold the answer past it.
-  const call = (args) => callEntire(host, args, run, { signal, timeoutMs: Number.isFinite(deadline) ? Math.max(GRACE_MS, deadline - now() + GRACE_MS) : undefined })
+  let locked = false
+  const call = async (args) => {
+    const result = await callEntire(host, args, run, { signal, timeoutMs: Number.isFinite(deadline) ? Math.max(GRACE_MS, deadline - now() + GRACE_MS) : undefined })
+    if (result.locked) locked = true
+    return result
+  }
 
   const listArgs = ['trail', 'list', '--project', ref.project, '--repo', origin, '--status', 'open', '--limit', String(LIST_LIMIT), '--json']
   const listed = await call(listArgs)
-  if (!listed.ok) return { step: { ...step, ...(listed.locked ? { locked: true } : {}), text: listed.text, ms: now() - started }, trails: [] }
+  if (!listed.ok) return { step: { ...step, locked, text: listed.text, ms: now() - started }, trails: [] }
   const items = (Array.isArray(listed.value?.items) ? listed.value.items : []).filter((item) => Number.isSafeInteger(item?.number))
   const shown = items.slice(0, TRAIL_LIMIT)
 
@@ -134,7 +140,7 @@ export async function collectTrails(host, { origin, current = null, branch = nul
   if (shows.skipped) notes.push(`${shows.skipped} ${shows.skipped === 1 ? 'trail' : 'trails'} not checked in time`)
   if (detailed.skipped) notes.push(`the findings of ${detailed.skipped} ${detailed.skipped === 1 ? 'change' : 'changes'} not read in time`)
   const text = `${count ? `${count} other open ${count === 1 ? 'change' : 'changes'}` : 'no other open changes'} in this repository${notes.length ? ` (${notes.join('; ')})` : ''}`
-  return { step: { ...step, ok: true, text, ms: now() - started }, trails: summaries }
+  return { step: { ...step, ok: true, locked, text, ms: now() - started }, trails: summaries }
 }
 
 async function callEntire(host, args, run, options) {

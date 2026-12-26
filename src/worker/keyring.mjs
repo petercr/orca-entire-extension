@@ -25,32 +25,41 @@ export function keyringMessage(host) {
 }
 
 // Whether the distro's default keyring is locked, or null when that can't be told. Reading the property
-// never opens the password window.
+// never opens the password window. It runs in a login shell as Entire does (entireCommand in hosts.mjs), so
+// both reach the same D-Bus session, whatever the profile sets.
 export async function wslKeyringLocked(distro, { runCommand = run } = {}) {
   const property = ['org.freedesktop.secrets', '/org/freedesktop/secrets/aliases/default', 'org.freedesktop.Secret.Collection', 'Locked']
-  const args = ['-d', distro, '-e', 'busctl', '--user', 'get-property', ...property]
+  const args = ['-d', distro, '-e', 'bash', '-lc', 'exec busctl "$@"', 'busctl', '--user', 'get-property', ...property]
   const result = await runCommand('wsl.exe', args, { env: desktopEnv(), timeoutMs: 5000 }).catch(() => null)
-  const value = result?.code === 0 ? /^b (true|false)\s*$/.exec(result.stdout) : null
+  const value = result?.code === 0 ? /^b (true|false)\s*$/m.exec(result.stdout) : null
   return value ? value[1] === 'true' : null
 }
 
 // The WSL distro whose locked keyring kept Entire from reading this snapshot or panel entry, or null.
-export function lockedDistro({ workspace, steps }) {
-  if (!workspace?.path || workspace.server || !steps.some((step) => step.locked)) return null
+export function lockedDistro({ workspace, locked }) {
+  if (!locked || !workspace?.path || workspace.server) return null
   return workspaceHost(workspace.path).distro ?? null
 }
 
 // Follows the keyring after a read it was locked for, and calls onUnlock(distro) once it is open. One
 // watch runs per distro, and it lasts until onUnlock is done, so a read in there that fails the same way
-// starts no other and can't loop.
+// starts no other and can't loop. A read that began before the keyring opened can end after it and put its
+// failure back, so onUnlock runs once more after one of those.
 export function createKeyringWatch({ onUnlock, locked = wslKeyringLocked, wait = sleep, now = Date.now, log = console }) {
   const watching = new Map()
 
-  async function follow(distro) {
+  async function follow(distro, watch) {
     const end = now() + WATCH_MS
     for (;;) {
       const state = await locked(distro)
-      if (state === false) return onUnlock(distro)
+      if (state === false) {
+        watch.openedAt = now()
+        do {
+          watch.again = false
+          await onUnlock(distro)
+        } while (watch.again)
+        return
+      }
       if (state === null || now() >= end) return
       await wait(CHECK_EVERY_MS)
     }
@@ -61,13 +70,17 @@ export function createKeyringWatch({ onUnlock, locked = wslKeyringLocked, wait =
     note(snapshot) {
       const distro = lockedDistro(snapshot)
       if (!distro) return null
-      if (!watching.has(distro)) {
-        const watch = follow(distro)
-          .catch((error) => log.error(`Reading Entire after the keyring opened failed: ${error.message}`))
-          .finally(() => watching.delete(distro))
-        watching.set(distro, watch)
+      const running = watching.get(distro)
+      if (running) {
+        if (running.openedAt !== null && Date.parse(snapshot.at) < running.openedAt) running.again = true
+        return running.done
       }
-      return watching.get(distro)
+      const watch = { openedAt: null, again: false, done: null }
+      watching.set(distro, watch)
+      watch.done = follow(distro, watch)
+        .catch((error) => log.error(`Reading Entire after the keyring opened failed: ${error.message}`))
+        .finally(() => watching.delete(distro))
+      return watch.done
     }
   }
 }

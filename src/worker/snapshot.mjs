@@ -128,7 +128,9 @@ export async function collectSnapshot(orca, { signal, deadline = Infinity } = {}
   }
   const { step: trailsStep, trails } = await others
   data.trails = [...(data.trail ? [data.trail] : []), ...trails]
-  return { ...snapshot, workspace, steps: [version.step, ...results.map((result) => result.step), trailsStep], data }
+  // Whether a locked keyring kept anything from this read, the findings and the other trails' calls too.
+  const locked = [findings, ...results].some((result) => result.step.locked) || trailsStep.locked === true
+  return { ...snapshot, workspace, locked, steps: [version.step, ...results.map((result) => result.step), trailsStep], data }
 }
 
 // The workspace's origin URL, which names its repository and project on Entire. A paired server's
