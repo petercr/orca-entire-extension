@@ -1,0 +1,45 @@
+{
+  "cli_version": "0.12.3-nightly.202610300619.cea1b3cee",
+  "checkpoint_id": "01MASNWG8AVRY4YQZ85PHNGS11",
+  "session_id": "6a0f0c04-9fa9-4cb3-a194-e291dc022df4",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-26T17:20:31.1123265Z",
+  "branch": "keyring-wait",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/worker/keyring.mjs",
+    "src/worker/snapshot.mjs",
+    "src/worker/trails.mjs",
+    "test/keyring.test.mjs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-6",
+  "turn_id": "f43008b1a903",
+  "checkpoint_transcript_start": 1747,
+  "transcript_lines_at_start": 1747,
+  "compact_transcript_start": 155,
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 17765,
+    "cache_read_tokens": 1364432,
+    "output_tokens": 9607,
+    "api_call_count": 7
+  },
+  "redaction": {
+    "replacements": 29,
+    "layers": {
+      "betterleaks": 6,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 6,
+      "entropy": 12,
+      "key_context": 20,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 23
+  }
+}
